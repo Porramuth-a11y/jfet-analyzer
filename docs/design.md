@@ -1,6 +1,6 @@
 # design.md — JFET DC Analyzer (Lab 05)
 
-> สถานะ: **รอ approval** · ผู้เขียนร่วม: นักศึกษา (เจ้าของโจทย์) + AI (ผู้ช่วยตรวจ)
+> สถานะ: **อนุมัติแล้ว (Approved)** · ผู้เขียนร่วม: นักศึกษา (เจ้าของโจทย์) + AI (ผู้ช่วยตรวจ)
 > โจทย์/ขอบเขต/เงื่อนไขต้นทางเป็นของนักศึกษา — AI ช่วยจัดโครงสร้างและชี้จุดที่ขัดกัน
 
 ## 1. Problem Statement
@@ -91,7 +91,7 @@
 | `POST /calculate` ถูกต้อง | 200 | หน้าเดิม + ผลลัพธ์ครบ 11 รายการ |
 | `POST /calculate` ผิดกติกา | **400** | หน้าเดิม + กล่อง error ภาษาไทย + ค่าที่กรอกคงอยู่ (ห้าม traceback) |
 | ค่าที่ทำให้ Warning (ไม่ผิดกติกา) | 200 | หน้าเดิม + กล่อง warning (ไม่ใช่ error) |
-| ทุกครั้งที่คำนวณสำเร็จ | — | เขียน PNG ลง `outputs/jfet_report.png` ด้วย (หลักฐานส่งงาน) |
+| ทุกครั้งที่คำนวณสำเร็จ | — | เขียน PNG 3 ภาพลง `outputs/circuit.png`, `outputs/transfer_curve.png`, `outputs/sweep.png` (หลักฐานส่งงาน) |
 
 **ข้อบังคับหน้าจอ:** ไม่มี JavaScript, ไม่มี CDN/ฟอนต์ภายนอก, responsive 1 คอลัมน์บนมือถือ / 2 คอลัมน์เมื่อกว้าง ≥ 900px
 
@@ -142,10 +142,10 @@ flowchart LR
     E --> F[self_bias.solve_qpoint<br/>valid root + region]
     F --> G[rs_sweep 0-50k<br/>หาขอบ region]
     G --> H[report: ข้อความ + warning]
-    G --> I[plot: 3-panel PNG]
+    G --> I[plot: 3 PNG figures]
     H --> O[templates/index.html]
     I --> O
-    I --> P[outputs/jfet_report.png]
+    I --> P["outputs/circuit.png<br/>outputs/transfer_curve.png<br/>outputs/sweep.png"]
     O --> R[HTTP 200 หน้าเดิม + ผล]
 ```
 
@@ -156,7 +156,7 @@ flowchart LR
 | `src/jfet_model.py` | Shockley transfer อย่างเดียว | `(IDSS, VP, VGS)` → `ID` ; `(IDSS, VP, n)` → curve |
 | `src/self_bias.py` | แก้ Q-point, ตรวจ region, sweep | `CircuitInputs` → `BiasResult` |
 | `src/report.py` | ข้อความ + warning text | `BiasResult` → `str` / `list[str]` |
-| `src/plot.py` | 3-panel figure + วงจร JFET | `BiasResult, curve, sweep` → `Figure` / `bytes` / `Path` |
+| `src/plot.py` | 3 ภาพแยก: วงจร + Shockley/Q-point + RS sweep | `BiasResult, curve, sweep` → `Figure` / `bytes` / `Path` |
 | `app.py` | Flask routes `/` และ `/calculate` | `request` → HTML + status |
 | `templates/index.html` | ฟอร์ม + ผลลัพธ์ (sticky) | — |
 | `static/style.css` | responsive 1/2 คอลัมน์, ไม่มี CDN | — |
@@ -179,7 +179,7 @@ flowchart LR
 | AC-09 | `VP=8` | HTTP 400 + ข้อความ E02 (ห้ามคำนวณต่อ) |
 | AC-10 | `VP=0`, `IDSS=0`, `RG=0`, `VDD=0` | HTTP 400 + ข้อความตาม §6 |
 | AC-11 | `IDSS=abc`, `VDD=""`, `RS=2x` | HTTP 400 + E01/E03 ไม่มี traceback |
-| AC-12 | คำนวณ AC-01 สำเร็จ | มีไฟล์ `outputs/jfet_report.png` 3 panel + แกนมีหน่วย (mA, V) |
+| AC-12 | คำนวณ AC-01 สำเร็จ | มีไฟล์ `outputs/circuit.png`, `outputs/transfer_curve.png`, `outputs/sweep.png` ครบ 3 ภาพ + แกนมีหน่วย (mA, V) |
 | AC-13 | `POST /calculate` ด้วย AC-01 | 200, หน้า HTML มีค่าครบ 11 รายการ + ภาพ 3 ภาพ (`<img src="data:image/png;base64,`) |
 | AC-14 | `POST /calculate` ด้วย `VP=8` | 400, `text/html`, มีคำว่า "VP", ฟอร์มยังแสดงค่า `16`, `2`, `12`, `1`, `10` (sticky) |
 | AC-15 | หน้า `GET /` และหน้า 400/200 | ไม่มี `<script` และไม่มีลิงก์ภายนอก (`http://`, `https://`, `cdn`) ใน HTML |
@@ -208,8 +208,8 @@ flowchart LR
 
 ## 15. Approval
 
-- [ ] `Design reviewed and approved by me` — เหตุผล: ______________________
-- [ ] ยืนยันขอบเขต RS sweep: 0–50 kΩ, step 0.5 kΩ (101 จุด)
+- [x] `Design reviewed and approved by me` — เหตุผล: โครงสร้างแยกชั้น Input Validation (`units.py`, `params.py`), แบบจำลองทางวิศวกรรม (`jfet_model.py`, `self_bias.py`), การแสดงผล (`report.py`, `plot.py`) และเว็บ (`app.py`) ชัดเจน ไม่นำสมการไปปนในชั้น UI และครอบคลุม Acceptance Criteria ทั้ง 18 ข้อครบถ้วน
+- [x] ยืนยันขอบเขต RS sweep: 0–50 kΩ, step 0.5 kΩ (101 จุด)
 - [x] เปลี่ยนการนำเสนอจาก CLI เป็น **หน้าเว็บ Flask** (เจ้าของโปรเจกต์สั่งเมื่อ 2026-12-15)
 - [x] ใช้ **dropdown หน่วยต่อช่อง** แทนการพิมพ์ suffix (`V`, `mA/A`, `Ω/kΩ/MΩ`)
 - [x] กราฟ/ภาพวงจรเป็น **PNG จาก matplotlib** ฝังในหน้าเป็น `data:` URI
