@@ -39,6 +39,7 @@ class TestFormat(unittest.TestCase):
         self.assertEqual(format_voltage(-6.1839334), "-6.183933 V")
         self.assertEqual(format_resistance(12000.0), "12.000 kΩ")
         self.assertEqual(format_resistance(500.0), "500.0 Ω")
+        self.assertEqual(format_resistance(1e6), "1.000 MΩ")
 
 
 if __name__ == "__main__":

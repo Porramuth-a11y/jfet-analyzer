@@ -49,6 +49,8 @@ def format_current(ampere: float) -> str:
 
 
 def format_resistance(ohm: float) -> str:
+    if abs(ohm) >= 1e6:
+        return f"{ohm / 1e6:.3f} MΩ"
     if abs(ohm) >= 1000.0:
         return f"{ohm / 1e3:.3f} kΩ"
     return f"{ohm:.1f} Ω"
