@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>JFET Self-Bias Analyzer</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <header class="site-header">
+    <h1>N-Channel JFET Self-Bias Analyzer</h1>
+    <p class="subtitle">คำนวณจุดทำงาน (Q-point) และแสดง Shockley Transfer / ผลของการเปลี่ยน RS</p>
+  </header>
+
+  <main class="layout">
+    <section class="panel form-panel" aria-labelledby="form-title">
+      <h2 id="form-title">ข้อมูลวงจร</h2>
+      <form method="post" action="/calculate">
+        <div class="field">
+          <label for="vdd">VDD (แรงดันไฟเลี้ยง)</label>
+          <div class="input-row">
+            <input type="text" inputmode="decimal" id="vdd" name="vdd" value="{{ form.get('vdd', '') }}" placeholder="16">
+            <span class="unit-tag">V</span>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="rd">RD (ตัวต้านทานขา Drain)</label>
+          <div class="input-row">
+            <input type="text" inputmode="decimal" id="rd" name="rd" value="{{ form.get('rd', '') }}" placeholder="2">
+            <select name="rd_unit" id="rd_unit" aria-label="หน่วยของ RD">
+              {% set rd_unit = form.get('rd_unit', 'kΩ') %}
+              <option value="Ω" {% if rd_unit == 'Ω' %}selected{% endif %}>Ω</option>
+              <option value="kΩ" {% if rd_unit == 'kΩ' %}selected{% endif %}>kΩ</option>
+              <option value="MΩ" {% if rd_unit == 'MΩ' %}selected{% endif %}>MΩ</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="rs">RS (ตัวต้านทานขา Source)</label>
+          <div class="input-row">
+            <input type="text" inputmode="decimal" id="rs" name="rs" value="{{ form.get('rs', '') }}" placeholder="12">
+            <select name="rs_unit" id="rs_unit" aria-label="หน่วยของ RS">
+              {% set rs_unit = form.get('rs_unit', 'kΩ') %}
+              <option value="Ω" {% if rs_unit == 'Ω' %}selected{% endif %}>Ω</option>
+              <option value="kΩ" {% if rs_unit == 'kΩ' %}selected{% endif %}>kΩ</option>
+              <option value="MΩ" {% if rs_unit == 'MΩ' %}selected{% endif %}>MΩ</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="rg">RG (ตัวต้านทานขา Gate)</label>
+          <div class="input-row">
+            <input type="text" inputmode="decimal" id="rg" name="rg" value="{{ form.get('rg', '') }}" placeholder="1">
+            <select name="rg_unit" id="rg_unit" aria-label="หน่วยของ RG">
+              {% set rg_unit = form.get('rg_unit', 'MΩ') %}
+              <option value="Ω" {% if rg_unit == 'Ω' %}selected{% endif %}>Ω</option>
+              <option value="kΩ" {% if rg_unit == 'kΩ' %}selected{% endif %}>kΩ</option>
+              <option value="MΩ" {% if rg_unit == 'MΩ' %}selected{% endif %}>MΩ</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="idss">IDSS (กระแสอิ่มตัว)</label>
+          <div class="input-row">
+            <input type="text" inputmode="decimal" id="idss" name="idss" value="{{ form.get('idss', '') }}" placeholder="10">
+            <select name="idss_unit" id="idss_unit" aria-label="หน่วยของ IDSS">
+              {% set idss_unit = form.get('idss_unit', 'mA') %}
+              <option value="mA" {% if idss_unit == 'mA' %}selected{% endif %}>mA</option>
+              <option value="A" {% if idss_unit == 'A' %}selected{% endif %}>A</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="vp">VP (VGS(off), ต้องเป็นค่าลบ)</label>
+          <div class="input-row">
+            <input type="text" inputmode="decimal" id="vp" name="vp" value="{{ form.get('vp', '') }}" placeholder="-8">
+            <span class="unit-tag">V</span>
+          </div>
+        </div>
+
+        <button type="submit" class="submit">คำนวณ</button>
+      </form>
+
+      {% if errors %}
+      <div class="alert error" role="alert">
+        <strong>พบข้อผิดพลาด</strong>
+        <ul>
+          {% for message in errors %}
+          <li>{{ message }}</li>
+          {% endfor %}
+        </ul>
+      </div>
+      {% endif %}
+
+      <p class="hint">หมายเหตุ: RG ไม่มีผลต่อ DC bias เพราะ IG ≈ 0 ทำให้ VG = 0 V เสมอ (RG มีผลเฉพาะ input impedance)</p>
+    </section>
+
+    <section class="panel result-panel" aria-labelledby="result-title">
+      <h2 id="result-title">ผลการคำนวณ</h2>
+
+      {% if not view %}
+      <p class="placeholder">กรอกค่าแล้วกด “คำนวณ” เพื่อดูจุดทำงาน กราฟ Shockley และผลของการเปลี่ยน RS</p>
+      {% else %}
+      <p class="region">Operating Region: <strong>{{ view.region_th }}</strong></p>
+
+      {% if warnings %}
+      <div class="alert warning" role="status">
+        <strong>คำเตือน</strong>
+        <ul>
+          {% for message in warnings %}
+          <li>{{ message }}</li>
+          {% endfor %}
+        </ul>
+      </div>
+      {% endif %}
+
+      <table class="values">
+        <caption>ค่า Q-point และแรงดัน DC</caption>
+        <tbody>
+          <tr><th scope="row">IDQ</th><td>{{ view.idq }}</td></tr>
+          <tr><th scope="row">VGSQ</th><td>{{ view.vgsq }}</td></tr>
+          <tr><th scope="row">VDS</th><td>{{ view.vds }}</td></tr>
+          <tr><th scope="row">VDS(sat)</th><td>{{ view.vds_sat }}</td></tr>
+          <tr><th scope="row">VD</th><td>{{ view.vd }}</td></tr>
+          <tr><th scope="row">VG</th><td>{{ view.vg }}</td></tr>
+          <tr><th scope="row">VS</th><td>{{ view.vs }}</td></tr>
+          <tr><th scope="row">ตรวจสอบ VDS = VD − VS</th><td>{{ view.consistency }}</td></tr>
+          <tr><th scope="row">RS ที่จุดเปลี่ยน Region</th><td>{{ view.boundary or "ไม่พบในช่วง 0–50 kΩ" }}</td></tr>
+        </tbody>
+      </table>
+
+      <table class="values input-echo">
+        <caption>ค่าที่ตีความแล้ว (SI)</caption>
+        <tbody>
+          {% for name, text in view.inputs.items() %}
+          <tr><th scope="row">{{ name }}</th><td>{{ text }}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+
+      <p class="sweep-summary">{{ view.sweep_summary }}</p>
+
+      <figure class="figure">
+        <img src="{{ images.circuit }}" alt="ภาพวงจร N-channel JFET self-bias">
+        <figcaption>วงจร N-channel JFET Self-Bias (DC)</figcaption>
+      </figure>
+      <figure class="figure">
+        <img src="{{ images.transfer_curve }}" alt="กราฟ Shockley transfer และจุดทำงาน Q">
+        <figcaption>Transfer Characteristic (Shockley) และจุดทำงาน Q</figcaption>
+      </figure>
+      <figure class="figure">
+        <img src="{{ images.sweep }}" alt="กราฟผลของการเปลี่ยน RS ต่อจุดทำงาน">
+        <figcaption>ผลของการเปลี่ยน RS (0–50 kΩ) ต่อจุดทำงาน</figcaption>
+      </figure>
+      {% endif %}
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <p>ENG29 2121 — N-Channel JFET DC Bias Analyzer (ทำงานแบบ offline, ไม่มี JavaScript)</p>
+  </footer>
+</body>
+</html>
