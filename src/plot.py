@@ -123,7 +123,10 @@ def build_circuit_figure(inp: CircuitInputs, result: BiasResult):
 
 
 def build_transfer_figure(
-    inp: CircuitInputs, result: BiasResult, curve: list[tuple[float, float]]
+    inp: CircuitInputs,
+    result: BiasResult,
+    curve: list[tuple[float, float]],
+    test_point: tuple[float, float] | None = None,
 ):
     """กราฟ Shockley transfer + เส้น self-bias + จุด Q"""
     with _LOCK:
@@ -150,12 +153,25 @@ def build_transfer_figure(
             color=_WARM, fontsize=9, weight="bold",
         )
 
+        x_min = inp.vp * 1.08
+        if test_point is not None:
+            t_vgs, t_id = test_point
+            x_min = min(x_min, t_vgs * 1.08)
+            ax.scatter([t_vgs], [t_id * 1e3], marker="D", s=65, color=_INK,
+                       edgecolor="white", linewidth=1.2, zorder=6, label="จุดทดสอบ VGS")
+            ax.annotate(
+                f"Test ({t_vgs:.2f} V, {t_id * 1e3:.3f} mA)",
+                xy=(t_vgs, t_id * 1e3),
+                xytext=(12, 12), textcoords="offset points",
+                color=_INK, fontsize=8.5, weight="bold",
+            )
+
         ax.axhline(inp.idss * 1e3, color=_GRID, linewidth=1, linestyle=":")
         ax.axvline(0.0, color=_GRID, linewidth=1)
         ax.axvline(inp.vp, color=_GRID, linewidth=1, linestyle=":")
         ax.set_xlabel("VGS [V]", color=_INK)
         ax.set_ylabel("ID [mA]", color=_INK)
-        ax.set_xlim(inp.vp * 1.08, 0.4)
+        ax.set_xlim(x_min, 0.4)
         ax.set_ylim(0, inp.idss * 1e3 * 1.12)
         ax.grid(True, color=_GRID, linewidth=0.6, alpha=0.7)
         ax.legend(fontsize=8, loc="upper right", framealpha=0.9)

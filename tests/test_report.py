@@ -57,6 +57,21 @@ class TestReport(unittest.TestCase):
         self.assertEqual(v.inputs["RS"], "12.000 kΩ")
         self.assertEqual(v.inputs["IDSS"], "10.000000 mA")
         self.assertEqual(v.inputs["VP"], "-8.000000 V")
+        self.assertIsNone(v.transfer_vgs)
+
+    def test_transfer_vgs_summary(self):
+        i = inp()
+        v = build_view(
+            i,
+            solve_qpoint(i),
+            rs_sweep(i),
+            find_rs_boundary(i),
+            vgs_test=-4.0,
+            transfer_id=2.5e-3,
+        )
+        self.assertEqual(v.transfer_vgs, "-4.000000 V")
+        self.assertEqual(v.transfer_id, "2.500000 mA")
+        self.assertIn("Shockley", v.transfer_status or "")
 
 
 if __name__ == "__main__":

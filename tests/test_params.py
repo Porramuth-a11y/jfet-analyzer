@@ -1,6 +1,6 @@
 import unittest
 
-from src.params import CircuitInputs, ValidationError, validate, from_form
+from src.params import CircuitInputs, ValidationError, validate, from_form, parse_optional_vgs
 
 GOOD = CircuitInputs(vdd=16.0, rd=2000.0, rs=12000.0, rg=1e6, idss=1e-2, vp=-8.0)
 FORM = {
@@ -44,6 +44,15 @@ class TestFromForm(unittest.TestCase):
         with self.assertRaises(ValidationError) as cm:
             from_form({**FORM, "vdd": "abc", "rd_unit": "k"})
         self.assertGreaterEqual(len(cm.exception.messages), 2)
+
+    def test_optional_vgs(self):
+        self.assertIsNone(parse_optional_vgs(FORM))
+        self.assertIsNone(parse_optional_vgs({**FORM, "vgs": "   "}))
+        self.assertEqual(parse_optional_vgs({**FORM, "vgs": "-2"}), -2.0)
+        with self.assertRaises(ValidationError):
+            parse_optional_vgs({**FORM, "vgs": "1"})
+        with self.assertRaises(ValidationError):
+            parse_optional_vgs({**FORM, "vgs": "abc"})
 
 
 if __name__ == "__main__":

@@ -23,7 +23,11 @@ class TestPlot(unittest.TestCase):
     def test_data_uri_is_real_png(self):
         i = CircuitInputs(**BASE)
         r = solve_qpoint(i)
-        uri = png_data_uri(build_transfer_figure(i, r, transfer_curve(i.idss, i.vp)))
+        uri = png_data_uri(
+            build_transfer_figure(
+                i, r, transfer_curve(i.idss, i.vp), test_point=(-4.0, 2.5e-3)
+            )
+        )
         self.assertTrue(uri.startswith("data:image/png;base64,"))
         self.assertTrue(base64.b64decode(uri.split(",", 1)[1]).startswith(PNG_MAGIC))
 

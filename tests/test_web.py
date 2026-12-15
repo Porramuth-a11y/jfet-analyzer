@@ -90,6 +90,19 @@ class TestWeb(unittest.TestCase):
         self.assertIn("@media", css)
         self.assertIn("min-width: 900px", css)
 
+    def test_vgs_transfer_calculation_and_validation(self):
+        r = self.c.post("/calculate", data={**FORM, "vgs": "-4"})
+        html = r.get_data(as_text=True)
+        self.assertEqual(r.status_code, 200)
+        self.assertIn("-4.000000 V", html)
+        self.assertIn("2.500000 mA", html)
+
+        bad = self.c.post("/calculate", data={**FORM, "vgs": "1"})
+        bad_html = bad.get_data(as_text=True)
+        self.assertEqual(bad.status_code, 400)
+        self.assertIn("VGS", bad_html)
+        self.assertIn('value="1"', bad_html)
+
 
 if __name__ == "__main__":
     unittest.main()

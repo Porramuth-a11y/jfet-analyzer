@@ -98,3 +98,21 @@ def from_form(form) -> tuple[CircuitInputs, list[str]]:
     inp = CircuitInputs(**values)
     warnings = validate(inp)
     return inp, warnings
+
+
+def parse_optional_vgs(form) -> float | None:
+    """แปลงและตรวจค่า VGS ที่ผู้ใช้กรอกเพื่อตรวจ Transfer Characteristic (เว้นว่างได้)"""
+    raw = (form.get("vgs", "") or "").strip()
+    if raw == "":
+        return None
+    try:
+        vgs = to_si(raw, "V", "voltage")
+    except UnitError as exc:
+        raise ValidationError([exc.message.replace("voltage", "VGS")]) from None
+    if vgs > 0:
+        raise ValidationError(
+            [
+                f"E02: VGS ของ N-channel JFET ต้องไม่เกิน 0 V (ช่วงที่แบบจำลองรองรับคือ VP ≤ VGS ≤ 0, คุณกรอก {vgs:g})"
+            ]
+        )
+    return vgs

@@ -21,6 +21,7 @@ DEFAULTS = {
     "rg": "1",
     "idss": "10",
     "vp": "-8",
+    "vgs": "",
     "rd_unit": "kΩ",
     "rs_unit": "kΩ",
     "rg_unit": "MΩ",
@@ -30,11 +31,14 @@ DEFAULTS = {
 OUTPUT_DIR = Path(__file__).resolve().parent / "outputs"
 
 
-def _build_figures(inp, result, sweep, boundary):
+def _build_figures(inp, result, sweep, boundary, test_point=None):
     return {
         "circuit": plot.build_circuit_figure(inp, result),
         "transfer_curve": plot.build_transfer_figure(
-            inp, result, jfet_model.transfer_curve(inp.idss, inp.vp)
+            inp,
+            result,
+            jfet_model.transfer_curve(inp.idss, inp.vp),
+            test_point=test_point,
         ),
         "sweep": plot.build_sweep_figure(inp, sweep, boundary),
     }
@@ -56,14 +60,25 @@ def create_app() -> Flask:
 
     @app.post("/calculate")
     def calculate():
+        errors: list[str] = []
+        inp = None
+        vgs_test = None
         try:
             inp, _ = params.from_form(request.form)
         except ValidationError as exc:
+            errors.extend(exc.messages)
+
+        try:
+            vgs_test = params.parse_optional_vgs(request.form)
+        except ValidationError as exc:
+            errors.extend(exc.messages)
+
+        if errors or inp is None:
             return (
                 render_template(
                     "index.html",
                     form=request.form,
-                    errors=exc.messages,
+                    errors=errors,
                     warnings=[],
                     view=None,
                     images=None,
@@ -74,15 +89,35 @@ def create_app() -> Flask:
         result = solve_qpoint(inp)
         sweep = rs_sweep(inp)
         boundary = find_rs_boundary(inp)
-        view = build_view(inp, result, sweep, boundary)
+        transfer_id = (
+            jfet_model.transfer_current(inp.idss, inp.vp, vgs_test)
+            if vgs_test is not None
+            else None
+        )
+        test_point = (
+            (vgs_test, transfer_id)
+            if vgs_test is not None and transfer_id is not None
+            else None
+        )
+        view = build_view(
+            inp,
+            result,
+            sweep,
+            boundary,
+            vgs_test=vgs_test,
+            transfer_id=transfer_id,
+        )
         warnings = [warning_text(code, inp, result) for code in view.warnings]
 
         images = {
             name: plot.png_data_uri(fig)
-            for name, fig in _build_figures(inp, result, sweep, boundary).items()
+            for name, fig in _build_figures(
+                inp, result, sweep, boundary, test_point=test_point
+            ).items()
         }
         plot.save_figures(
-            _build_figures(inp, result, sweep, boundary), OUTPUT_DIR
+            _build_figures(inp, result, sweep, boundary, test_point=test_point),
+            OUTPUT_DIR,
         )
 
         return render_template(

@@ -83,6 +83,14 @@
           </div>
         </div>
 
+        <div class="field">
+          <label for="vgs">VGS (สำหรับตรวจ Transfer Characteristic, เว้นว่างได้)</label>
+          <div class="input-row">
+            <input type="text" inputmode="decimal" id="vgs" name="vgs" value="{{ form.get('vgs', '') }}" placeholder="เช่น -2 (เว้นว่างได้)">
+            <span class="unit-tag">V</span>
+          </div>
+        </div>
+
         <button type="submit" class="submit">คำนวณ</button>
       </form>
 
@@ -133,6 +141,17 @@
           <tr><th scope="row">RS ที่จุดเปลี่ยน Region</th><td>{{ view.boundary or "ไม่พบในช่วง 0–50 kΩ" }}</td></tr>
         </tbody>
       </table>
+
+      {% if view.transfer_vgs %}
+      <table class="values">
+        <caption>ค่า Transfer Characteristic (Shockley) ที่ VGS ที่กรอก</caption>
+        <tbody>
+          <tr><th scope="row">VGS ที่ทดสอบ</th><td>{{ view.transfer_vgs }}</td></tr>
+          <tr><th scope="row">ID (Shockley)</th><td>{{ view.transfer_id }}</td></tr>
+          <tr><th scope="row">สถานะ Transfer</th><td>{{ view.transfer_status }}</td></tr>
+        </tbody>
+      </table>
+      {% endif %}
 
       <table class="values input-echo">
         <caption>ค่าที่ตีความแล้ว (SI)</caption>
