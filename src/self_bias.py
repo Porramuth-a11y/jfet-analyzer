@@ -97,3 +97,60 @@ def solve_qpoint(inp: CircuitInputs) -> BiasResult:
         rejected_ids=rejected,
         warnings=warnings,
     )
+
+
+@dataclass(frozen=True)
+class SweepPoint:
+    rs: float
+    id_q: float
+    vgs_q: float
+    vds: float
+    region: str
+
+
+def _with_rs(inp: CircuitInputs, rs: float) -> CircuitInputs:
+    return CircuitInputs(**{**inp.__dict__, "rs": rs})
+
+
+def rs_sweep(
+    inp: CircuitInputs, rs_max: float = 50e3, step: float = 0.5e3
+) -> list[SweepPoint]:
+    """สแกน RS จาก 0 ถึง rs_max แล้วคืนจุดทำงานของแต่ละค่า"""
+    if step <= 0:
+        raise ValueError("step ต้องมากกว่า 0")
+    if rs_max < 0:
+        raise ValueError("rs_max ต้องไม่ติดลบ")
+
+    points: list[SweepPoint] = []
+    count = int(round(rs_max / step))
+    for i in range(count + 1):
+        rs = round(i * step, 9)
+        result = solve_qpoint(_with_rs(inp, rs))
+        points.append(
+            SweepPoint(
+                rs=rs,
+                id_q=result.id_q,
+                vgs_q=result.vgs_q,
+                vds=result.vds,
+                region=result.region,
+            )
+        )
+    return points
+
+
+def find_rs_boundary(inp: CircuitInputs, rs_max: float = 50e3) -> float | None:
+    """หา RS (Ω) ที่จุดทำงานเปลี่ยนจาก Ohmic เป็น Saturation — None ถ้าไม่มีใน ช่วง"""
+    limit = saturation_current_limit(inp)
+    if not math.isfinite(limit) or limit <= 0 or limit >= inp.idss:
+        return None
+    if solve_qpoint(_with_rs(inp, rs_max)).id_q > limit:
+        return None
+
+    lo, hi = 0.0, rs_max
+    for _ in range(60):
+        mid = (lo + hi) / 2.0
+        if solve_qpoint(_with_rs(inp, mid)).id_q > limit:
+            lo = mid
+        else:
+            hi = mid
+    return hi

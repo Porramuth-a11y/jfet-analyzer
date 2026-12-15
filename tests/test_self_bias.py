@@ -59,5 +59,24 @@ class TestQPoint(unittest.TestCase):
         self.assertIn("W02", r.warnings)
 
 
+class TestSweep(unittest.TestCase):
+    def test_sweep_shape_and_monotonic(self):
+        pts = rs_sweep(inp(), rs_max=50e3, step=0.5e3)
+        self.assertEqual(len(pts), 101)
+        self.assertEqual(pts[0].rs, 0.0)
+        self.assertTrue(all(a.id_q >= b.id_q for a, b in zip(pts, pts[1:])))
+
+    def test_boundary_735_ohm(self):
+        self.assertAlmostEqual(find_rs_boundary(inp()), 735.09, delta=1.0)
+
+    def test_no_boundary_when_limit_above_idss(self):
+        self.assertIsNone(find_rs_boundary(inp(rd=1000.0, idss=5e-3)))
+
+    def test_region_flips(self):
+        pts = rs_sweep(inp(), rs_max=50e3, step=0.5e3)
+        self.assertEqual(pts[0].region, "Ohmic")
+        self.assertEqual([p.region for p in pts if p.rs >= 1000.0][0], "Saturation")
+
+
 if __name__ == "__main__":
     unittest.main()
