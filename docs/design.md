@@ -18,6 +18,18 @@
 - **เป้าหมาย:** ได้ค่า `IDQ, VGSQ, VDS, VDS(sat), VD, VG, VS, Region` + กราฟ 3 ภาพ จากคำสั่งเดียว
 - **วัดความสำเร็จ:** ผลตรงกับ AC ใน §12 ทุกข้อ, ใส่ค่าผิดแล้วได้ข้อความไทย ไม่มี traceback
 
+### 2.1 Functional Requirements (FR)
+
+- **FR-01 (DC Transfer Characteristic):** รับ `IDSS` (`mA | A`) และ `VP < 0` (`V`) เพื่อคำนวณกระแส `ID` ตามสมการ Shockley ในช่วง `VP ≤ VGS ≤ 0` (คืน `0` เมื่อ `VGS ≤ VP`) และสร้างข้อมูลกราฟ Transfer Curve พร้อมหน่วย (`outputs/transfer_curve.png`)
+- **FR-02 (DC Self-Bias Q-Point & Region):** รับ `VDD`, `RD`, `RS`, `RG`, `IDSS`, `VP` แก้สมการหาจุดทำงานที่อยู่ในช่วง `VP ≤ VGS ≤ 0` แล้วแสดง `IDQ` (`mA`), `VGSQ`, `VDS`, `VDS(sat)`, `VD`, `VG`, `VS` (`V`), Operating Region (`Saturation` / `Ohmic` / `Cutoff`) และภาพวงจร (`outputs/circuit.png`)
+- **FR-03 (RS Sweep & Region Boundary):** สแกนค่า `RS` (`0–50 kΩ`, step `0.5 kΩ`) เพื่อหาจุดเปลี่ยน Region (`RS_crit`) และแสดงผลเป็นกราฟ (`outputs/sweep.png`)
+- **FR-04 (Validation & Warning):** ตรวจความถูกต้องของตัวเลข ช่วงค่า และหน่วย หากไม่ถูกต้องให้คืน HTTP 400 พร้อมข้อความภาษาไทยและคงค่าเดิมในฟอร์ม; หากเข้าสู่ `Ohmic`, `Cutoff`, `RS = 0` หรือค่าตัวต้านทานเล็กผิดปกติให้แสดง Warning (`W01–W05`) โดยไม่อ้างผลสำเร็จปกติ
+
+### 2.2 Non-functional Requirements (NFR)
+
+- **NFR-01 (ระบบหน่วยและความสอดคล้อง):** แปลงอินพุตทุกช่องเป็น SI (`V`, `A`, `Ω`) จุดเดียวที่ `params.from_form()` ห้ามนำค่าคนละหน่วยมาคำนวณปนกัน และแสดงหน่วยกำกับทุกค่าผลลัพธ์และแกนกราฟ
+- **NFR-02 (Offline, Responsive และความเสถียร):** หน้าเว็บไม่มี JavaScript และไม่มีลิงก์ CDN/ฟอนต์ภายนอก ใช้งานได้แบบ offline, แสดงผล 1 คอลัมน์บนมือถือ / 2 คอลัมน์เมื่อกว้าง `≥ 900 px` และไม่เกิด traceback เมื่อกรอกค่าผิดพลาด
+
 ## 3. ขอบเขต / Non-goals
 
 | อยู่ในขอบเขต | ไม่อยู่ในขอบเขต (Non-goals) |
