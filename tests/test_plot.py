@@ -9,6 +9,7 @@ from src.jfet_model import transfer_curve
 from src.self_bias import solve_qpoint, rs_sweep, find_rs_boundary
 from src.plot import (
     build_circuit_figure,
+    build_standalone_transfer_figure,
     build_transfer_figure,
     build_sweep_figure,
     png_data_uri,
@@ -23,9 +24,14 @@ class TestPlot(unittest.TestCase):
     def test_data_uri_is_real_png(self):
         i = CircuitInputs(**BASE)
         r = solve_qpoint(i)
+        uri = png_data_uri(build_transfer_figure(i, r, transfer_curve(i.idss, i.vp)))
+        self.assertTrue(uri.startswith("data:image/png;base64,"))
+        self.assertTrue(base64.b64decode(uri.split(",", 1)[1]).startswith(PNG_MAGIC))
+
+    def test_standalone_transfer_figure_is_real_png(self):
         uri = png_data_uri(
-            build_transfer_figure(
-                i, r, transfer_curve(i.idss, i.vp), test_point=(-4.0, 2.5e-3)
+            build_standalone_transfer_figure(
+                8e-3, -4.0, -2.0, 2e-3, transfer_curve(8e-3, -4.0)
             )
         )
         self.assertTrue(uri.startswith("data:image/png;base64,"))

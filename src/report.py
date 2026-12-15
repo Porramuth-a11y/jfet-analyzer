@@ -5,7 +5,7 @@
 
 from dataclasses import dataclass
 
-from .params import CircuitInputs
+from .params import CircuitInputs, TransferInputs
 from .self_bias import BiasResult, SweepPoint
 from .units import format_current, format_resistance, format_voltage
 
@@ -35,9 +35,16 @@ class ReportView:
     warnings: tuple[str, ...]
     sweep_summary: str
     boundary: str | None
-    transfer_vgs: str | None = None
-    transfer_id: str | None = None
-    transfer_status: str | None = None
+
+
+@dataclass(frozen=True)
+class TransferView:
+    vgs: str
+    id_ma: str
+    idss: str
+    vp: str
+    status_th: str
+    inputs: dict[str, str]
 
 
 def _clean_zero(value: float) -> float:
@@ -103,8 +110,6 @@ def build_view(
     result: BiasResult,
     sweep: list[SweepPoint],
     boundary: float | None,
-    vgs_test: float | None = None,
-    transfer_id: float | None = None,
 ) -> ReportView:
     warnings = list(result.warnings)
     if boundary is None and "W05" not in warnings:
@@ -118,18 +123,6 @@ def build_view(
         "IDSS": format_current(inp.idss),
         "VP": format_voltage(inp.vp),
     }
-
-    transfer_vgs_txt = None
-    transfer_id_txt = None
-    transfer_status_txt = None
-    if vgs_test is not None and transfer_id is not None:
-        inputs["VGS (Transfer)"] = format_voltage(vgs_test)
-        transfer_vgs_txt = format_voltage(vgs_test)
-        transfer_id_txt = format_current(transfer_id)
-        if vgs_test <= inp.vp:
-            transfer_status_txt = "ตัด (Cutoff: VGS ≤ VP → ID = 0)"
-        else:
-            transfer_status_txt = "ใช้งานได้ตามสมการ Shockley (VP ≤ VGS ≤ 0)"
 
     return ReportView(
         idq=format_current(result.id_q),
@@ -146,7 +139,25 @@ def build_view(
         warnings=tuple(warnings),
         sweep_summary=_sweep_summary(sweep, boundary),
         boundary=format_resistance(boundary) if boundary is not None else None,
-        transfer_vgs=transfer_vgs_txt,
-        transfer_id=transfer_id_txt,
-        transfer_status=transfer_status_txt,
+    )
+
+
+def build_transfer_view(inp: TransferInputs, id_val: float) -> TransferView:
+    """จัดรูปผลลัพธ์สำหรับการคำนวณ Transfer Characteristic แยกต่างหาก"""
+    status_th = (
+        "ตัด (Cutoff: VGS ≤ VP → ID = 0)"
+        if inp.vgs <= inp.vp
+        else "ใช้งานได้ตามสมการ Shockley (VP ≤ VGS ≤ 0)"
+    )
+    return TransferView(
+        vgs=format_voltage(inp.vgs),
+        id_ma=format_current(id_val),
+        idss=format_current(inp.idss),
+        vp=format_voltage(inp.vp),
+        status_th=status_th,
+        inputs={
+            "IDSS": format_current(inp.idss),
+            "VP": format_voltage(inp.vp),
+            "VGS": format_voltage(inp.vgs),
+        },
     )

@@ -122,18 +122,32 @@ def build_circuit_figure(inp: CircuitInputs, result: BiasResult):
         return fig
 
 
+def _draw_transfer_base(
+    ax, idss: float, vp: float, curve: list[tuple[float, float]], x_min: float
+) -> None:
+    """วาดเส้นโค้ง Shockley และแกนพื้นฐาน (ใช้ร่วมกันระหว่าง Self-Bias และ Transfer-only)"""
+    vgs = [p[0] for p in curve]
+    ids = [p[1] * 1e3 for p in curve]
+    ax.plot(vgs, ids, color=_TEAL, linewidth=2.5, label="ID = IDSS(1 − VGS/VP)²")
+    ax.axhline(idss * 1e3, color=_GRID, linewidth=1, linestyle=":")
+    ax.axvline(0.0, color=_GRID, linewidth=1)
+    ax.axvline(vp, color=_GRID, linewidth=1, linestyle=":")
+    ax.set_xlabel("VGS [V]", color=_INK)
+    ax.set_ylabel("ID [mA]", color=_INK)
+    ax.set_xlim(x_min, 0.4)
+    ax.set_ylim(0, idss * 1e3 * 1.12)
+    ax.grid(True, color=_GRID, linewidth=0.6, alpha=0.7)
+
+
 def build_transfer_figure(
     inp: CircuitInputs,
     result: BiasResult,
     curve: list[tuple[float, float]],
-    test_point: tuple[float, float] | None = None,
 ):
     """กราฟ Shockley transfer + เส้น self-bias + จุด Q"""
     with _LOCK:
         fig, ax = _new_axes("Transfer Characteristic (Shockley) และจุดทำงาน Q")
-        vgs = [p[0] for p in curve]
-        ids = [p[1] * 1e3 for p in curve]
-        ax.plot(vgs, ids, color=_TEAL, linewidth=2.5, label="ID = IDSS(1 − VGS/VP)²")
+        _draw_transfer_base(ax, inp.idss, inp.vp, curve, inp.vp * 1.08)
 
         # เส้น self-bias: VGS = -ID·RS (ผ่านจุดกำเนิด)
         rs_kohm = inp.rs / 1e3
@@ -153,27 +167,32 @@ def build_transfer_figure(
             color=_WARM, fontsize=9, weight="bold",
         )
 
-        x_min = inp.vp * 1.08
-        if test_point is not None:
-            t_vgs, t_id = test_point
-            x_min = min(x_min, t_vgs * 1.08)
-            ax.scatter([t_vgs], [t_id * 1e3], marker="D", s=65, color=_INK,
-                       edgecolor="white", linewidth=1.2, zorder=6, label="จุดทดสอบ VGS")
-            ax.annotate(
-                f"Test ({t_vgs:.2f} V, {t_id * 1e3:.3f} mA)",
-                xy=(t_vgs, t_id * 1e3),
-                xytext=(12, 12), textcoords="offset points",
-                color=_INK, fontsize=8.5, weight="bold",
-            )
+        ax.legend(fontsize=8, loc="upper right", framealpha=0.9)
+        fig.tight_layout()
+        return fig
 
-        ax.axhline(inp.idss * 1e3, color=_GRID, linewidth=1, linestyle=":")
-        ax.axvline(0.0, color=_GRID, linewidth=1)
-        ax.axvline(inp.vp, color=_GRID, linewidth=1, linestyle=":")
-        ax.set_xlabel("VGS [V]", color=_INK)
-        ax.set_ylabel("ID [mA]", color=_INK)
-        ax.set_xlim(x_min, 0.4)
-        ax.set_ylim(0, inp.idss * 1e3 * 1.12)
-        ax.grid(True, color=_GRID, linewidth=0.6, alpha=0.7)
+
+def build_standalone_transfer_figure(
+    idss: float,
+    vp: float,
+    vgs: float,
+    id_val: float,
+    curve: list[tuple[float, float]],
+):
+    """กราฟ Shockley Transfer สำหรับโหมดกรอก VGS แยกต่างหาก"""
+    with _LOCK:
+        fig, ax = _new_axes("Transfer Characteristic (Shockley) ที่ VGS ที่ทดสอบ")
+        x_min = min(vp * 1.08, vgs * 1.08)
+        _draw_transfer_base(ax, idss, vp, curve, x_min)
+
+        ax.scatter([vgs], [id_val * 1e3], marker="D", s=70, color=_WARM,
+                   edgecolor="white", linewidth=1.4, zorder=6, label="จุดทดสอบ VGS")
+        ax.annotate(
+            f"VGS = {vgs:.2f} V\nID = {id_val * 1e3:.3f} mA",
+            xy=(vgs, id_val * 1e3),
+            xytext=(14, 14), textcoords="offset points",
+            color=_WARM, fontsize=9, weight="bold",
+        )
         ax.legend(fontsize=8, loc="upper right", framealpha=0.9)
         fig.tight_layout()
         return fig

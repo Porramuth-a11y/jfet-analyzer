@@ -83,15 +83,7 @@
           </div>
         </div>
 
-        <div class="field">
-          <label for="vgs">VGS (สำหรับตรวจ Transfer Characteristic, เว้นว่างได้)</label>
-          <div class="input-row">
-            <input type="text" inputmode="decimal" id="vgs" name="vgs" value="{{ form.get('vgs', '') }}" placeholder="เช่น -2 (เว้นว่างได้)">
-            <span class="unit-tag">V</span>
-          </div>
-        </div>
-
-        <button type="submit" class="submit">คำนวณ</button>
+        <button type="submit" class="submit">คำนวณ Self-Bias</button>
       </form>
 
       {% if errors %}
@@ -106,13 +98,76 @@
       {% endif %}
 
       <p class="hint">หมายเหตุ: RG ไม่มีผลต่อ DC bias เพราะ IG ≈ 0 ทำให้ VG = 0 V เสมอ (RG มีผลเฉพาะ input impedance)</p>
+
+      <hr class="section-divider">
+
+      <h2 id="transfer-form-title">ตรวจ Transfer Characteristic (แยกต่างหาก)</h2>
+      <form method="post" action="/transfer">
+        <div class="field">
+          <label for="t_idss">IDSS (กระแสอิ่มตัว)</label>
+          <div class="input-row">
+            <input type="text" inputmode="decimal" id="t_idss" name="t_idss" value="{{ transfer_form.get('t_idss', '') }}" placeholder="8">
+            <select name="t_idss_unit" id="t_idss_unit" aria-label="หน่วยของ IDSS (Transfer)">
+              {% set t_idss_unit = transfer_form.get('t_idss_unit', 'mA') %}
+              <option value="mA" {% if t_idss_unit == 'mA' %}selected{% endif %}>mA</option>
+              <option value="A" {% if t_idss_unit == 'A' %}selected{% endif %}>A</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="t_vp">VP (VGS(off), ต้องเป็นค่าลบ)</label>
+          <div class="input-row">
+            <input type="text" inputmode="decimal" id="t_vp" name="t_vp" value="{{ transfer_form.get('t_vp', '') }}" placeholder="-4">
+            <span class="unit-tag">V</span>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="t_vgs">VGS (แรงดัน Gate–Source, ต้อง ≤ 0 V)</label>
+          <div class="input-row">
+            <input type="text" inputmode="decimal" id="t_vgs" name="t_vgs" value="{{ transfer_form.get('t_vgs', '') }}" placeholder="-2">
+            <span class="unit-tag">V</span>
+          </div>
+        </div>
+
+        <button type="submit" class="submit submit-secondary">คำนวณ Transfer (ID)</button>
+      </form>
+
+      {% if transfer_errors %}
+      <div class="alert error" role="alert">
+        <strong>พบข้อผิดพลาด (Transfer)</strong>
+        <ul>
+          {% for message in transfer_errors %}
+          <li>{{ message }}</li>
+          {% endfor %}
+        </ul>
+      </div>
+      {% endif %}
     </section>
 
     <section class="panel result-panel" aria-labelledby="result-title">
       <h2 id="result-title">ผลการคำนวณ</h2>
 
-      {% if not view %}
-      <p class="placeholder">กรอกค่าแล้วกด “คำนวณ” เพื่อดูจุดทำงาน กราฟ Shockley และผลของการเปลี่ยน RS</p>
+      {% if not view and not transfer_view %}
+      <p class="placeholder">กรอกค่า Self-Bias หรือกรอกค่า VGS ในส่วน Transfer Characteristic แล้วกดคำนวณ</p>
+      {% elif transfer_view %}
+      <p class="region">สถานะ Transfer: <strong>{{ transfer_view.status_th }}</strong></p>
+
+      <table class="values">
+        <caption>ผลลัพธ์ Transfer Characteristic (Shockley)</caption>
+        <tbody>
+          <tr><th scope="row">VGS ที่ป้อน</th><td>{{ transfer_view.vgs }}</td></tr>
+          <tr><th scope="row">ID (Shockley)</th><td>{{ transfer_view.id_ma }}</td></tr>
+          <tr><th scope="row">IDSS</th><td>{{ transfer_view.idss }}</td></tr>
+          <tr><th scope="row">VP</th><td>{{ transfer_view.vp }}</td></tr>
+        </tbody>
+      </table>
+
+      <figure class="figure">
+        <img src="{{ transfer_image }}" alt="กราฟ Shockley transfer และจุดทดสอบ VGS">
+        <figcaption>Transfer Characteristic (Shockley) ที่ VGS = {{ transfer_view.vgs }}</figcaption>
+      </figure>
       {% else %}
       <p class="region">Operating Region: <strong>{{ view.region_th }}</strong></p>
 
@@ -141,17 +196,6 @@
           <tr><th scope="row">RS ที่จุดเปลี่ยน Region</th><td>{{ view.boundary or "ไม่พบในช่วง 0–50 kΩ" }}</td></tr>
         </tbody>
       </table>
-
-      {% if view.transfer_vgs %}
-      <table class="values">
-        <caption>ค่า Transfer Characteristic (Shockley) ที่ VGS ที่กรอก</caption>
-        <tbody>
-          <tr><th scope="row">VGS ที่ทดสอบ</th><td>{{ view.transfer_vgs }}</td></tr>
-          <tr><th scope="row">ID (Shockley)</th><td>{{ view.transfer_id }}</td></tr>
-          <tr><th scope="row">สถานะ Transfer</th><td>{{ view.transfer_status }}</td></tr>
-        </tbody>
-      </table>
-      {% endif %}
 
       <table class="values input-echo">
         <caption>ค่าที่ตีความแล้ว (SI)</caption>

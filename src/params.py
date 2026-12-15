@@ -100,19 +100,47 @@ def from_form(form) -> tuple[CircuitInputs, list[str]]:
     return inp, warnings
 
 
-def parse_optional_vgs(form) -> float | None:
-    """แปลงและตรวจค่า VGS ที่ผู้ใช้กรอกเพื่อตรวจ Transfer Characteristic (เว้นว่างได้)"""
-    raw = (form.get("vgs", "") or "").strip()
-    if raw == "":
-        return None
+@dataclass(frozen=True)
+class TransferInputs:
+    idss: float
+    vp: float
+    vgs: float
+
+
+def transfer_from_form(form) -> TransferInputs:
+    """แปลงและตรวจอินพุตสำหรับฟอร์ม Transfer Characteristic แยกต่างหาก"""
+    errors: list[str] = []
+    values: dict[str, float] = {}
+
+    idss_unit = form.get("t_idss_unit", "mA")
     try:
-        vgs = to_si(raw, "V", "voltage")
+        values["idss"] = to_si(form.get("t_idss", ""), idss_unit, "current")
     except UnitError as exc:
-        raise ValidationError([exc.message.replace("voltage", "VGS")]) from None
+        errors.append(exc.message.replace("current", "IDSS"))
+
+    for key, label in (("t_vp", "VP"), ("t_vgs", "VGS")):
+        try:
+            values[key] = to_si(form.get(key, ""), "V", "voltage")
+        except UnitError as exc:
+            errors.append(exc.message.replace("voltage", label))
+
+    if errors:
+        raise ValidationError(errors)
+
+    idss = values["idss"]
+    vp = values["t_vp"]
+    vgs = values["t_vgs"]
+
+    if idss <= 0:
+        errors.append(f"E02: IDSS ต้องมากกว่า 0 mA (ค่าที่กรอก {idss * 1e3:g} mA)")
+    if vp >= 0:
+        errors.append(f"E02: VP ของ N-channel JFET ต้องเป็นค่าลบ เช่น -4 V (คุณกรอก {vp:g})")
     if vgs > 0:
-        raise ValidationError(
-            [
-                f"E02: VGS ของ N-channel JFET ต้องไม่เกิน 0 V (ช่วงที่แบบจำลองรองรับคือ VP ≤ VGS ≤ 0, คุณกรอก {vgs:g})"
-            ]
+        errors.append(
+            f"E02: VGS ของ N-channel JFET ต้องไม่เกิน 0 V (ช่วงที่แบบจำลองรองรับคือ VP ≤ VGS ≤ 0, คุณกรอก {vgs:g})"
         )
-    return vgs
+
+    if errors:
+        raise ValidationError(errors)
+
+    return TransferInputs(idss=idss, vp=vp, vgs=vgs)
